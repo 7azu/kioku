@@ -1,0 +1,4 @@
+[env]
+# Anki's build scripts find their shared proto descriptors via OUT_DIR/../../, which breaks with
+# Cargo's newer build-dir layout (build/<crate>/<hash>/out). A fixed path works with any layout.
+DESCRIPTORS_BIN = { value = "target/anki_descriptors.bin", relative = true }
