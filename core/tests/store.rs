@@ -509,6 +509,43 @@ fn kanji_grid_counts_answers_per_kanji() {
     assert!(after.iter().all(|k| k.kanji != "語"));
 }
 
+#[test]
+fn kanji_grid_finds_the_word_when_sorted_by_number_or_kana() {
+    use kioku_core::NotetypeSpec;
+    use kioku_core::TemplateSpec;
+    let (_dir, mut store) = store();
+    let deck = store.ensure_deck("JP").unwrap();
+    let mut add = |name: &str, fields: [&str; 3], notes: &[[&str; 3]]| {
+        let spec = NotetypeSpec {
+            name: name.into(),
+            fields: fields.iter().map(|f| f.to_string()).collect(),
+            templates: vec![TemplateSpec {
+                name: "Karte".into(),
+                front: format!("{{{{{}}}}}", fields[1]),
+                back: "{{FrontSide}}".into(),
+            }],
+            css: String::new(),
+        };
+        let id = store.ensure_notetype(&spec).unwrap();
+        for note in notes {
+            let fields = note.iter().map(|f| f.to_string()).collect();
+            store.add_note(NoteInput { id: 0, notetype_id: id, fields, tags: vec![] }, deck).unwrap();
+        }
+    };
+    // sorted by an index (like Core 2000): the word is in the second field,
+    // the example sentence after it must not count
+    add("Core", ["Nr", "Wort", "Satz"], &[["1", "それ", "それはいい話だ。"], ["2", "一つ", "一つください。"], ["3", "首", "首は長い。"]]);
+    // sorted by the kana (like a course deck): the kanji sit in a hint
+    add("Kurs", ["Kana", "Deutsch", "Hinweis"], &[["かようび", "Dienstag", "Kanji: 火"], ["がくせい", "Student", ""]]);
+
+    let grid = store.kanji_grid(false).unwrap();
+    let names: Vec<&str> = grid.iter().map(|k| k.kanji.as_str()).collect();
+    assert_eq!(names, ["一", "首", "火"], "no 話 or 長 from the sentences");
+    assert_eq!(grid[0].words, ["一つ"], "the word, not the index");
+    assert_eq!(grid[2].words, ["かようび"], "the sort field names the note");
+    assert!(store.kanji_grid(true).unwrap().iter().any(|k| k.kanji == "話"));
+}
+
 /// Runs against a copy of a real collection:
 /// `KIOKU_TEST_COLLECTION=/path/to/dir cargo test -- --ignored`
 /// where the directory contains `collection.anki2` (it will be modified).

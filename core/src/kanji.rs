@@ -50,6 +50,55 @@ pub fn kanji_in(text: &str) -> Vec<char> {
     out
 }
 
+/// A note with kanji, its fields as plain text.
+struct KanjiNote {
+    nid: i64,
+    notetype_id: i64,
+    sort_idx: usize,
+    fields: Vec<String>,
+}
+
+/// The field of each note type that holds the word being learned.
+///
+/// That is the sort field when it carries kanji on at least half of the
+/// type's notes. Many shared decks sort by a number or by the reading in
+/// kana, though (Core 2000 by its index, a course deck by the kana). Then
+/// it is the field in which kanji first turn up on most notes: the word
+/// comes before its example sentence.
+fn word_fields(notes: &[KanjiNote]) -> HashMap<i64, usize> {
+    #[derive(Default)]
+    struct Count {
+        notes: u32,
+        in_sort: u32,
+        first: HashMap<usize, u32>,
+    }
+    let mut counts: HashMap<i64, Count> = HashMap::new();
+    let mut out: HashMap<i64, usize> = HashMap::new();
+    for note in notes {
+        out.insert(note.notetype_id, note.sort_idx);
+        let Some(first) = note.fields.iter().position(|f| f.chars().any(is_kanji)) else {
+            continue;
+        };
+        let count = counts.entry(note.notetype_id).or_default();
+        count.notes += 1;
+        if note.fields.get(note.sort_idx).is_some_and(|f| f.chars().any(is_kanji)) {
+            count.in_sort += 1;
+        }
+        *count.first.entry(first).or_default() += 1;
+    }
+    for (notetype_id, count) in counts {
+        if count.in_sort * 2 >= count.notes {
+            continue;
+        }
+        // most notes first, then the earlier field
+        let best = count.first.into_iter().max_by_key(|&(idx, n)| (n, std::cmp::Reverse(idx)));
+        if let Some((idx, _)) = best {
+            out.insert(notetype_id, idx);
+        }
+    }
+    out
+}
+
 /// What the cards of one note contribute to each kanji on it.
 #[derive(Default)]
 struct NoteTotals {
@@ -68,8 +117,8 @@ impl Store {
     }
 
     /// Statistics per kanji. With `all_fields` every field of a note is
-    /// searched (example sentences included); otherwise only the field the
-    /// note is sorted by, which is the word being learned.
+    /// searched (example sentences included); otherwise only the field that
+    /// holds the word being learned (see [`word_fields`]).
     ///
     /// Kanji that were studied come first, in the order they were first met;
     /// the others follow in the order their notes were added.
@@ -88,11 +137,10 @@ impl Store {
         .ids;
         note_ids.sort_unstable();
 
+        // First pass: the notes with kanji, as plain text. Fields without
+        // kanji stay empty, except the sort field, which names the note.
         let mut sort_fields: HashMap<i64, usize> = HashMap::new();
-        let mut index: HashMap<char, usize> = HashMap::new();
-        let mut stats: Vec<KanjiStat> = Vec::new();
-        let mut interval_sums: Vec<u64> = Vec::new();
-
+        let mut notes: Vec<KanjiNote> = Vec::new();
         for nid in note_ids {
             let note = NotesService::get_note(self.col(), anki_proto::notes::NoteId { nid })?;
             // cheap check first: most notes of a mixed collection have no kanji
@@ -113,16 +161,42 @@ impl Store {
                     idx
                 }
             };
-            let word = self.plain_text(note.fields.get(sort_idx).map(String::as_str).unwrap_or(""))?;
-            let searched = if all_fields {
-                self.plain_text(&note.fields.join("\n"))?
+            let mut fields = Vec::with_capacity(note.fields.len());
+            for (i, raw) in note.fields.iter().enumerate() {
+                fields.push(if i == sort_idx || raw.chars().any(is_kanji) {
+                    self.plain_text(raw)?
+                } else {
+                    String::new()
+                });
+            }
+            notes.push(KanjiNote {
+                nid,
+                notetype_id: note.notetype_id,
+                sort_idx,
+                fields,
+            });
+        }
+        let word_idx = word_fields(&notes);
+
+        let mut index: HashMap<char, usize> = HashMap::new();
+        let mut stats: Vec<KanjiStat> = Vec::new();
+        let mut interval_sums: Vec<u64> = Vec::new();
+
+        for note in notes {
+            let field = |i: usize| note.fields.get(i).map(String::as_str).unwrap_or("");
+            let word = field(word_idx[&note.notetype_id]);
+            let found = if all_fields {
+                kanji_in(&note.fields.join("\n"))
             } else {
-                word.clone()
+                kanji_in(word)
             };
-            let found = kanji_in(&searched);
             if found.is_empty() {
                 continue;
             }
+            // The sort field names the note, unless it is only a number.
+            let name = field(note.sort_idx);
+            let name = if name.chars().any(char::is_alphabetic) { name } else { word };
+            let nid = note.nid;
 
             let mut totals = NoteTotals::default();
             let card_ids = NotesService::cards_of_note(self.col(), anki_proto::notes::NoteId { nid })?.cids;
@@ -150,7 +224,7 @@ impl Store {
                 }
             }
 
-            let short: String = word.chars().take(MAX_WORD_CHARS).collect();
+            let short: String = name.chars().take(MAX_WORD_CHARS).collect();
             for c in found {
                 let at = *index.entry(c).or_insert_with(|| {
                     stats.push(KanjiStat {
