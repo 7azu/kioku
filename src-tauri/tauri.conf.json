@@ -59,6 +59,19 @@
       "nsis": {
         "installMode": "currentUser"
       }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENBQjYxNjVERTc2M0YzOUQKUldTZDgyUG5YUmEyeWpvdTBUbDQyemYxbHdiK2hiSURwZzlyRmdJMkRVRWxnaW84T2JFQzdZdDQK",
+      "endpoints": [
+        "https://github.com/7azu/kioku/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

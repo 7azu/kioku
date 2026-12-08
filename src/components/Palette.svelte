@@ -4,6 +4,7 @@
   import {
     app,
     canLearnMore,
+    checkUpdate,
     dueOf,
     flatten,
     go,
@@ -37,6 +38,14 @@
       { label: "Settings", hint: "g ,", run: () => go("settings") },
       { label: "Import cards", hint: "", run: () => (app.overlay = { kind: "import" }) },
       { label: "Sync", hint: "Ctrl S", run: () => void syncNow() },
+      {
+        label: "Check for updates",
+        hint: "",
+        run: () => {
+          go("settings");
+          void checkUpdate();
+        },
+      },
       { label: "Show keyboard shortcuts", hint: "?", run: () => (app.overlay = { kind: "help" }) },
       {
         label:

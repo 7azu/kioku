@@ -49,11 +49,12 @@
     <button
       class="item solo"
       class:on={app.view === "settings"}
-      aria-label="Settings"
+      aria-label={app.update.found ? "Settings, an update is available" : "Settings"}
       onclick={() => go("settings")}
     >
       <Settings size={18} strokeWidth={1.75} />
-      <span class="hint">Settings <kbd>g ,</kbd></span>
+      {#if app.update.found}<span class="dot"></span>{/if}
+      <span class="hint">{app.update.found ? `Settings · kioku ${app.update.found.version} is available` : "Settings"} <kbd>g ,</kbd></span>
     </button>
   </div>
 </nav>
@@ -120,6 +121,20 @@
   }
   .marker.hidden {
     opacity: 0;
+  }
+  /* a newer version is waiting */
+  .dot {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--good);
+    box-shadow: 0 0 0 2px var(--bg);
+  }
+  .item.solo.on .dot {
+    box-shadow: 0 0 0 2px var(--accent);
   }
   .glyph {
     font-size: 16px;

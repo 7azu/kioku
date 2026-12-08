@@ -2,7 +2,16 @@
 
 import { invoke } from "@tauri-apps/api/core";
 
-import { api, type DeckNode, type Settings, type Stats, type SyncInfo, type WalTheme } from "./api";
+import {
+  api,
+  type DeckNode,
+  type Settings,
+  type Stats,
+  type SyncInfo,
+  type UpdateInfo,
+  type UpdateProgress,
+  type WalTheme,
+} from "./api";
 import { errorText, fmtNum } from "./format";
 import { applyPalette, builtinPalette, derivePalette } from "./theme";
 
@@ -75,6 +84,17 @@ export const app = $state({
     busy: false,
     /** Media files are transferring in the background. */
     media: false,
+  },
+  update: {
+    /** The newer release the last check found; null when none was found. */
+    found: null as UpdateInfo | null,
+    checking: false,
+    /** Unix milliseconds of the last check that went through. */
+    checkedAt: null as number | null,
+    /** What went wrong at the last check or install, in words for the user. */
+    error: null as string | null,
+    /** Set while installing. */
+    progress: null as UpdateProgress | null,
   },
 });
 
@@ -297,6 +317,40 @@ export async function syncNow(quiet = false) {
   } finally {
     app.sync.busy = false;
     await loadSyncInfo();
+  }
+}
+
+/**
+ * Ask GitHub for a newer release. `quiet` (the check on start) shows no
+ * error and only a toast when there is something new.
+ */
+export async function checkUpdate(quiet = false) {
+  if (app.update.checking || app.update.progress) return;
+  app.update.checking = true;
+  if (!quiet) app.update.error = null;
+  try {
+    const found = await api.updateCheck();
+    app.update.found = found;
+    app.update.checkedAt = Date.now();
+    app.update.error = null;
+    if (found && quiet) toast(`kioku ${found.version} is available: Settings › Updates`);
+  } catch (err) {
+    if (!quiet) app.update.error = errorText(err);
+  } finally {
+    app.update.checking = false;
+  }
+}
+
+/** Download and install the update found; kioku starts again when it is done. */
+export async function installUpdate() {
+  if (!app.update.found || app.update.progress) return;
+  app.update.error = null;
+  app.update.progress = { stage: "download", downloaded: 0, total: null };
+  try {
+    await api.updateInstall();
+  } catch (err) {
+    app.update.error = errorText(err);
+    app.update.progress = null;
   }
 }
 

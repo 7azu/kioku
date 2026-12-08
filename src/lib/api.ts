@@ -261,6 +261,26 @@ export type Settings = {
   kanjiHardIsWrong?: boolean;
   /** Subdecks last chosen in a folder, by "practice:<deck id>" or "more:<deck id>". */
   picks?: Record<string, number[]>;
+  /** Look for a new version on GitHub when kioku starts; on unless false. */
+  updateCheck?: boolean;
+};
+
+/** A newer release on GitHub. */
+export type UpdateInfo = {
+  version: string;
+  current: string;
+  notes: string | null;
+  /** Unix seconds of the release. */
+  date: number | null;
+  /** Why this copy cannot install it by itself; null when it can. */
+  manual: string | null;
+};
+
+/** What the Rust side reports while installing an update. */
+export type UpdateProgress = {
+  stage: "download" | "sync" | "install" | "restart";
+  downloaded: number;
+  total: number | null;
 };
 
 /** Sync state as the Rust side keeps it; the server key never leaves it. */
@@ -348,4 +368,7 @@ export const api = {
   syncLogout: () => invoke<void>("sync_logout"),
   syncNow: () => invoke<SyncOutcome>("sync_now"),
   syncFull: (upload: boolean) => invoke<void>("sync_full", { upload }),
+
+  updateCheck: () => invoke<UpdateInfo | null>("update_check"),
+  updateInstall: () => invoke<void>("update_install"),
 };

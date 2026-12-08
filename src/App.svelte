@@ -15,11 +15,12 @@
   import ReverseSheet from "./components/ReverseSheet.svelte";
   import Rail from "./components/Rail.svelte";
   import Toasts from "./components/Toasts.svelte";
-  import { api, type WalTheme } from "./lib/api";
+  import { api, type UpdateProgress, type WalTheme } from "./lib/api";
   import {
     app,
     applyColors,
     attempt,
+    checkUpdate,
     dueOf,
     flatten,
     go,
@@ -66,7 +67,14 @@
   const VIEWS: View[] = [...TABS, "settings"];
 
   /** `--view`, `--study` and, in debug builds, replayed keys. */
-  type AppInfo = { userName: string; startView: string | null; startStudy: string | null; debugKeys: string[] };
+  type AppInfo = {
+    version: string;
+    userName: string;
+    startView: string | null;
+    startStudy: string | null;
+    debugKeys: string[];
+    justUpdated: boolean;
+  };
 
   async function applyStartOptions(info: AppInfo | null) {
     if (!info) return;
@@ -160,6 +168,7 @@
     let offTheme = () => {};
     let offMedia = () => {};
     let offClosing = () => {};
+    let offUpdate = () => {};
     void (async () => {
       setTheme((await attempt(() => api.getTheme())) ?? null);
       const info = await invoke<AppInfo>("app_info").catch(() => null);
@@ -170,6 +179,7 @@
         if (e.payload.error) toast(`Media: ${e.payload.error}`, "error");
       });
       offClosing = await listen("sync-closing", () => toast("Syncing before quitting …"));
+      offUpdate = await listen<UpdateProgress>("update-progress", (e) => (app.update.progress = e.payload));
       app.settings = (await attempt(() => api.getSettings())) ?? {};
       applyColors();
       await attempt(refresh);
@@ -181,6 +191,8 @@
       if (!info?.startStudy) await syncNow(true);
       const started = applyStartOptions(info);
       await reveal();
+      if (info?.justUpdated) toast(`Updated to kioku ${info.version}`);
+      else if (app.settings.updateCheck !== false) void checkUpdate(true);
       await started;
     })();
 
@@ -190,6 +202,7 @@
       offTheme();
       offMedia();
       offClosing();
+      offUpdate();
     };
   });
 </script>

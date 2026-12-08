@@ -5,6 +5,7 @@
 
 mod audio;
 mod media;
+mod update;
 
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -446,21 +447,27 @@ fn sync_full(app: tauri::AppHandle, state: State<AppState>, upload: bool) -> Res
     start_media_sync(&app, &login)
 }
 
-/// Last sync when the window closes, so the other device gets what was
-/// learned here. A failure must not keep the app from closing.
+/// Last sync before kioku closes, so the other device gets what was learned
+/// here. A failure must not keep the app from closing.
+fn final_sync(app: &tauri::AppHandle) {
+    let state = app.state::<AppState>();
+    // closing the window afterwards does not sync a second time
+    state.closing.store(true, Ordering::SeqCst);
+    if let Ok(login) = logged_in(&state) {
+        let _ = app.emit("sync-closing", ());
+        match state.store().sync(&login) {
+            Ok(SyncOutcome::Synced) => {
+                let _ = mark_synced(&state);
+            }
+            Ok(_) => {}
+            Err(err) => eprintln!("kioku: sync on close failed: {err}"),
+        }
+    }
+}
+
 fn sync_and_exit(app: tauri::AppHandle) {
     std::thread::spawn(move || {
-        let state = app.state::<AppState>();
-        if let Ok(login) = logged_in(&state) {
-            let _ = app.emit("sync-closing", ());
-            match state.store().sync(&login) {
-                Ok(SyncOutcome::Synced) => {
-                    let _ = mark_synced(&state);
-                }
-                Ok(_) => {}
-                Err(err) => eprintln!("kioku: sync on close failed: {err}"),
-            }
-        }
+        final_sync(&app);
         app.exit(0);
     });
 }
@@ -487,6 +494,8 @@ struct AppInfo {
     start_study: Option<String>,
     /// Keys to replay after start; only for automated checks of debug builds.
     debug_keys: Vec<String>,
+    /// Started by the previous version after installing this one.
+    just_updated: bool,
 }
 
 fn arg_value(name: &str) -> Option<String> {
@@ -519,6 +528,7 @@ fn app_info(state: State<AppState>) -> AppInfo {
         } else {
             vec![]
         },
+        just_updated: arg_value("--after-update").is_some(),
     }
 }
 
@@ -723,6 +733,9 @@ fn migrate(store: &mut Store) {
 }
 
 fn main() {
+    if let Some(pid) = arg_value("--after-update") {
+        update::wait_for_previous(&pid);
+    }
     let root = Paths::default_root();
     let store = match Store::open(&root) {
         Ok(store) => store,
@@ -745,7 +758,9 @@ fn main() {
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
+        .manage(update::Updates::default())
         .register_uri_scheme_protocol("kmedia", |ctx, request| {
             let state = ctx.app_handle().state::<AppState>();
             media::respond(&state.media_dir, &request)
@@ -827,6 +842,8 @@ fn main() {
             sync_logout,
             sync_now,
             sync_full,
+            update::update_check,
+            update::update_install,
         ])
         .build(tauri::generate_context!())
         .expect("error while building kioku");

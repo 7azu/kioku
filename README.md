@@ -64,6 +64,13 @@ user and fetches Microsoft's WebView2 if it is missing (Windows 11 has it).
 Audio of cards plays out of the box. On Linux, [mpv](https://mpv.io) is used when it is installed, which adds
 the formats the built-in player does not know (Opus, for one).
 
+### Updates
+
+Settings › Updates looks for a newer release on GitHub (also once on start, which can be switched off),
+then downloads, checks its signature, installs it and restarts kioku. That works for the Windows setup, the
+AppImage, the deb and rpm packages (these ask for your password) and for a binary installed with
+`./install.sh`. Your cards are synced first and stay where they are.
+
 ### Where your cards are
 
 | System | Folder |
@@ -150,12 +157,18 @@ npm run tauri build                  # release binary and the packages for this 
 On Linux `./install.sh` builds the release and installs it for your user (`~/.local/bin/kioku`, icon and an
 entry for the app launcher); `./install.sh --remove` takes it out again, your cards stay.
 
+Packages are signed for the updater: `npm run tauri build` needs the private key in
+`TAURI_SIGNING_PRIVATE_KEY` (or `TAURI_SIGNING_PRIVATE_KEY_PATH`) and its password in
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. In a fork, generate your own pair with `npx tauri signer generate` and
+put the public key into `plugins.updater` in `src-tauri/tauri.conf.json`, or set
+`bundle.createUpdaterArtifacts` to `false`. A build with `--no-bundle` signs nothing.
+
 ### Layout
 
 | Folder | |
 |---|---|
 | `core/` | `kioku-core`: a thin layer over `rslib`. Everything goes through `Store` and returns plain serde types; testable without the interface. Also holds the sync server binary and a few command line tools (`examples/`). |
-| `src-tauri/` | The Tauri shell: commands, the `kmedia` protocol that serves card media, audio, the pywal watcher. |
+| `src-tauri/` | The Tauri shell: commands, the `kmedia` protocol that serves card media, audio, the pywal watcher, updates (`update.rs`). |
 | `src/` | The interface in Svelte 5: `lib/` (API, theme, keys, state), `components/`, `views/`. |
 
 Notes for working on it:
