@@ -2649,7 +2649,7 @@ dependencies = [
 
 [[package]]
 name = "kioku"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "flate2",
  "kioku-core",
@@ -2667,7 +2667,7 @@ dependencies = [
 
 [[package]]
 name = "kioku-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anki",
  "anki_proto",
