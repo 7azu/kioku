@@ -76,7 +76,7 @@ jobs:
           releaseDraft: true
           prerelease: false
           # written once all packages are there, by the job `updater-json`
-          uploadUpdaterJson: false
+          includeUpdaterJson: false
 
       # install.sh puts the bare binary into ~/.local/bin; this is its update
       - name: Pack and sign the bare binary (Linux)
