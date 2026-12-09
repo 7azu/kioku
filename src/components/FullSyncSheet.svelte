@@ -22,6 +22,7 @@
     busy = null;
     await loadSyncInfo();
     if (ok) {
+      app.sync.error = null;
       app.overlay = null;
       toast(upload ? "Collection uploaded" : "Collection downloaded");
       await attempt(refresh);

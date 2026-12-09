@@ -84,6 +84,8 @@ export const app = $state({
     busy: false,
     /** Media files are transferring in the background. */
     media: false,
+    /** Why the last sync did not bring the two sides in step; null when it did. */
+    error: null as string | null,
   },
   update: {
     /** The newer release the last check found; null when none was found. */
@@ -307,16 +309,20 @@ export async function syncNow(quiet = false) {
   try {
     const out = await api.syncNow();
     if (out.kind === "fullSyncRequired") {
+      app.sync.error = "One side has to replace the other.";
       app.overlay = { kind: "fullsync", uploadOk: out.uploadOk, downloadOk: out.downloadOk };
-    } else if (!quiet) {
-      toast("Synced");
+    } else {
+      app.sync.error = null;
+      if (!quiet) toast("Synced");
     }
     await refresh();
   } catch (err) {
+    app.sync.error = errorText(err);
     fail(err);
   } finally {
-    app.sync.busy = false;
+    // the new time first, so nothing shows the old one in between
     await loadSyncInfo();
+    app.sync.busy = false;
   }
 }
 

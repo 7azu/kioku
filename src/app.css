@@ -537,6 +537,7 @@ select.field {
   animation: glide-in 560ms var(--out-quint) 50ms backwards;
 }
 
+.page .intro-head > :nth-child(3),
 .page .view-head > :not(:first-child) {
   animation: glide-in 560ms var(--out-quint) 100ms backwards;
 }

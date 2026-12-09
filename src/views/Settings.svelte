@@ -14,7 +14,7 @@
     syncNow,
     toast,
   } from "../lib/app.svelte";
-  import { fmtBytes, fmtDate } from "../lib/format";
+  import { fmtBytes, fmtDate, fmtSince } from "../lib/format";
   import { lift } from "../lib/lift";
   import { ACCENTS, type Accent, builtinPalette } from "../lib/theme";
 
@@ -75,17 +75,8 @@
 
   async function logout() {
     await attempt(() => api.syncLogout());
+    app.sync.error = null;
     await loadSyncInfo();
-  }
-
-  function since(secs: number | null): string {
-    if (!secs) return "never";
-    const mins = Math.round((Date.now() / 1000 - secs) / 60);
-    if (mins < 1) return "just now";
-    if (mins < 60) return `${mins} min ago`;
-    const hours = Math.round(mins / 60);
-    if (hours < 24) return `${hours} h ago`;
-    return new Date(secs * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
   }
 
   // re-render the relative time now and then
@@ -96,7 +87,7 @@
   });
   const lastSync = $derived.by(() => {
     void tick;
-    return since(app.sync.info?.lastSync ?? null);
+    return fmtSince(app.sync.info?.lastSync ?? null);
   });
 
   const updateStatus = $derived.by(() => {
@@ -104,7 +95,7 @@
     const u = app.update;
     if (u.checking) return "Looking on GitHub …";
     if (u.found) return `A newer version is out: ${u.found.version}.`;
-    if (u.checkedAt) return `Up to date · checked ${since(Math.floor(u.checkedAt / 1000))}.`;
+    if (u.checkedAt) return `Up to date · checked ${fmtSince(Math.floor(u.checkedAt / 1000))}.`;
     return "New versions come from the releases on GitHub.";
   });
 

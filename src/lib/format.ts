@@ -26,6 +26,17 @@ export function fmtTimestamp(secs: number | null): string {
   return secs ? dateFmt.format(new Date(secs * 1000)) : "–";
 }
 
+/** How long ago a moment (Unix seconds) was: "just now", "5 min ago", "3 h ago", then the date. */
+export function fmtSince(secs: number | null, now = Date.now()): string {
+  if (!secs) return "never";
+  const mins = Math.round((now / 1000 - secs) / 60);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return new Date(secs * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+}
+
 /** "12 min", "1 h 5 min", "40 s". */
 export function fmtDuration(millis: number): string {
   const secs = Math.round(millis / 1000);

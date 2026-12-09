@@ -1,4 +1,6 @@
 <script lang="ts">
+  import CloudOff from "@lucide/svelte/icons/cloud-off";
+  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import Shuffle from "@lucide/svelte/icons/shuffle";
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
   import { onMount } from "svelte";
@@ -6,7 +8,7 @@
   import Bars from "../components/Bars.svelte";
   import Heatmap from "../components/Heatmap.svelte";
   import Segmented from "../components/Segmented.svelte";
-  import { app, canLearnMore, dueOf, learnMoreOf, practiseOf, saveSettings, study } from "../lib/app.svelte";
+  import { app, canLearnMore, dueOf, go, learnMoreOf, practiseOf, saveSettings, study, syncNow } from "../lib/app.svelte";
   import {
     clockParts,
     dayDate,
@@ -14,6 +16,7 @@
     fmtNum,
     fmtPercent,
     fmtShortDate,
+    fmtSince,
     fmtWeekday,
     greeting,
     percent,
@@ -67,6 +70,37 @@
   function practice() {
     if (deck) practiseOf(deck);
   }
+
+  // The sync pill says where the collection stands against the server.
+  const server = $derived(!!app.sync.info?.endpoint);
+  const failed = $derived(server && !app.sync.busy && app.sync.error !== null);
+  const syncLabel = $derived.by(() => {
+    if (!server) return "Set up sync";
+    if (app.sync.busy) return "Syncing …";
+    // the pill holds one sentence; the whole reason is in its tooltip
+    if (app.sync.error) return app.sync.error.split(/(?<=[.!?])\s/)[0];
+    const last = app.sync.info?.lastSync ?? null;
+    return last ? `Synced ${fmtSince(last, now.getTime())}` : "Not synced yet";
+  });
+  const syncTitle = $derived.by(() => {
+    if (!server) return "No sync server is set up yet: Settings › Sync";
+    if (app.sync.busy) return "Syncing with your server";
+    if (app.sync.error) return `${app.sync.error} Click to try again.`;
+    return app.sync.media ? "Media files are still transferring" : "Sync now (Ctrl S)";
+  });
+
+  function sync() {
+    // the pill shows how it went, so no message on success
+    if (server) void syncNow(true);
+    else go("settings");
+  }
+
+  // The icon turns while a sync runs and then finishes its turn, so it
+  // never jumps back to where it started.
+  let turning = $state(false);
+  $effect(() => {
+    if (app.sync.busy) turning = true;
+  });
 
   const forecast = $derived.by(() => {
     if (!stats) return { values: [], labels: [], tips: [], tomorrow: 0, backlog: 0 };
@@ -168,6 +202,12 @@
     <header class="intro-head">
       <div class="clock">{time[0]}<span class="colon">:</span>{time[1]}</div>
       <p class="greet">{greeting(name)}</p>
+      <button class="pill small ghost sync" class:failed title={syncTitle} aria-busy={app.sync.busy} onclick={sync}>
+        <span class="turn" class:on={turning} onanimationiteration={() => (turning = app.sync.busy)}>
+          {#if server}<RefreshCw size={14} strokeWidth={1.75} />{:else}<CloudOff size={14} strokeWidth={1.75} />{/if}
+        </span>
+        <span class="text">{syncLabel}</span>
+      </button>
     </header>
 
     {#if decks.length > 0 && app.cardCount > 0}
@@ -362,6 +402,35 @@
     font-weight: 380;
     line-height: 1.1;
     letter-spacing: -0.02em;
+  }
+  /* Where the collection stands against the server; a click syncs. */
+  .sync {
+    margin-top: 16px;
+    max-width: 100%;
+    color: var(--muted);
+  }
+  .sync:hover {
+    color: var(--fg);
+  }
+  .sync .text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sync .turn {
+    display: grid;
+    flex: none;
+  }
+  .sync .turn.on {
+    animation: turn 0.9s linear infinite;
+  }
+  .sync.failed .turn {
+    color: var(--again);
+  }
+  @keyframes turn {
+    to {
+      transform: rotate(360deg);
+    }
   }
   .wheel {
     position: relative;
@@ -626,6 +695,17 @@
     .hero {
       flex: none;
       gap: 14px;
+    }
+    /* the head is as wide as the window here: the pill goes beside the clock */
+    .intro-head {
+      position: relative;
+    }
+    .sync {
+      position: absolute;
+      top: 9px;
+      right: 0;
+      margin-top: 0;
+      max-width: calc(100% - 170px);
     }
     .wheel {
       flex: none;

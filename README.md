@@ -125,8 +125,9 @@ sudo ufw allow in on tailscale0 to any port 27710 proto tcp
 Sign in under Settings › Sync: with `localhost` on the machine that runs the server, with its Tailscale name
 on the others. The first sync has to replace one side with the other (upload from the machine that has the
 cards, download on the others; before a download kioku writes `backups/before-full-download.anki2`). After
-that kioku syncs on start, on quit and with `Ctrl+S`; media transfers in the background. The password is
-never stored, only the key the server hands out (`sync.json` in the data folder).
+that kioku syncs on start, on quit, with `Ctrl+S` and with a click on the sync pill of the overview, which
+also says when it last synced or why it could not; media transfers in the background. The password is never
+stored, only the key the server hands out (`sync.json` in the data folder).
 
 On Windows there is no script for the server yet; kioku there syncs against a server running elsewhere, or
 against one started by hand (`cargo run --release -p kioku-core --bin kioku-sync-server`, configured through
