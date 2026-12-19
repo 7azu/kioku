@@ -292,9 +292,12 @@ export async function loadSyncInfo() {
 
 /**
  * Sync with the server, if one is set up. `quiet` leaves out the success
- * message (start of the app); errors always show.
+ * message (start of the app); errors always show. `unasked` is the sync after
+ * a study session, which nobody is waiting for: it says what went wrong once
+ * and not again after every session, and it leaves a full sync to be asked
+ * for, since that sheet's keys replace a collection.
  */
-export async function syncNow(quiet = false) {
+export async function syncNow(quiet = false, unasked = false) {
   if (!app.sync.info?.endpoint) {
     if (!quiet) toast("No sync server set up yet: Settings › Sync.");
     return;
@@ -306,19 +309,28 @@ export async function syncNow(quiet = false) {
     return;
   }
   app.sync.busy = true;
+  const standing = app.sync.error;
+  const report = (error: string, text = error) => {
+    app.sync.error = error;
+    if (!unasked || error !== standing) toast(text, "error");
+  };
   try {
     const out = await api.syncNow();
     if (out.kind === "fullSyncRequired") {
-      app.sync.error = "One side has to replace the other.";
-      app.overlay = { kind: "fullsync", uploadOk: out.uploadOk, downloadOk: out.downloadOk };
+      const error = "One side has to replace the other.";
+      if (unasked) {
+        report(error, "Sync: one side has to replace the other. Ctrl S to choose.");
+      } else {
+        app.sync.error = error;
+        app.overlay = { kind: "fullsync", uploadOk: out.uploadOk, downloadOk: out.downloadOk };
+      }
     } else {
       app.sync.error = null;
       if (!quiet) toast("Synced");
     }
     await refresh();
   } catch (err) {
-    app.sync.error = errorText(err);
-    fail(err);
+    report(errorText(err));
   } finally {
     // the new time first, so nothing shows the old one in between
     await loadSyncInfo();

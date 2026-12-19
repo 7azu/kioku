@@ -1,7 +1,7 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
 
   import ConfirmSheet from "./components/ConfirmSheet.svelte";
   import DeckPickSheet from "./components/DeckPickSheet.svelte";
@@ -59,6 +59,9 @@
   let lastView: View = "home";
   $effect(() => {
     if (app.view === "study" && lastView !== "study") before = lastView;
+    // A session is over, however it was left: the other devices get what was
+    // learned. Untracked, so the sync's own state does not run this again.
+    if (app.view !== "study" && lastView === "study") untrack(() => void syncNow(true, true));
     lastView = app.view;
   });
 

@@ -239,8 +239,8 @@
             <div>
               <p class="strong">{app.sync.info.username} on {app.sync.info.endpoint.replace(/^https?:\/\//, "").replace(/\/$/, "")}</p>
               <p class="muted small">
-                Last synced {lastSync}{app.sync.media ? " · media transferring …" : ""}. Automatically on start and on
-                quit, otherwise with <kbd>Ctrl</kbd> <kbd>S</kbd>.
+                Last synced {lastSync}{app.sync.media ? " · media transferring …" : ""}. Automatically on start, after
+                studying and on quit, otherwise with <kbd>Ctrl</kbd> <kbd>S</kbd>.
               </p>
             </div>
             <button class="pill" disabled={app.sync.busy} onclick={() => syncNow()}>
